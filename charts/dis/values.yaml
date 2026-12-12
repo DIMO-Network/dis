@@ -39,7 +39,7 @@ env:
   KAFKA_SIGNALS_TOPIC: topic.device.signals
   KAFKA_EVENTS_TOPIC: topic.device.events
   KAFKA_VALID_CE_TOPIC: topic.device.validcloudevents
-  KAFKA_BOOTSTRAP_SERVERS: kafka-dev-dimo-kafka-kafka-brokers
+  KAFKA_BOOTSTRAP_SERVERS: kafka-dev-dimo-kafka-kafka-bootstrap
   LOG_LEVEL: INFO
   ALLOWABLE_TIME_SKEW: 5m
   DIMO_REGISTRY_CHAIN_ID: 80002
