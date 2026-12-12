@@ -11,7 +11,7 @@ metadata:
 spec:
   config:
     {{- range $key, $val := $item.config }}
-    {{ $key }} : {{ $val }}
+    {{ $key }}: {{ $val | quote }}
     {{- end}}
   topicName: {{ $item.name }}
 ---
