@@ -14,22 +14,6 @@ env:
   TOKEN_EXCHANGE_ISSUER: https://auth.dimo.zone
   PARQUET_BUCKET: dimo-storage-prod
   BLOB_BUCKET: dimo-blob-storage-prod
-ingress:
-  enabled: true
-  className: nginx-direct
-  annotations:
-    external-dns.alpha.kubernetes.io/ttl: "60"
-  hosts:
-    - host: dis.dimo.zone
-      paths:
-        - path: /
-          pathType: ImplementationSpecific
-          backend:
-            service:
-              suffix: ''
-              port:
-                number: 443
-  tls: []
 certificate:
   commonName: dis.dimo.zone
   issuer: cas-prod-dimo-ca-issuer
@@ -53,7 +37,7 @@ image:
 kafka:
   clusterName: kafka-prod-dimo-kafka
 
-# Public entry on the shared Gateway (templates/tlsroute.yaml); the Ingress stays until the switch.
+# Public entry on the shared Gateway (templates/tlsroute.yaml).
 route:
   enabled: true
   hostnames:
@@ -63,7 +47,7 @@ route:
     ttl: 60
   sectionName: tls-dis-dimo-zone
 
-# Second public entry (attestRoute) on the shared Gateway (templates/httproute-attest.yaml); the Ingress stays until the switch.
+# Second public entry (attestRoute) on the shared Gateway (templates/httproute-attest.yaml).
 attestRoute:
   enabled: true
   hostnames:
