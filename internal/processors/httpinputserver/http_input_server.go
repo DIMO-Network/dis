@@ -42,7 +42,8 @@ func init() {
 }
 
 // CertRoutingMiddlewareConstructor builds the connection-server middleware. It
-// fails, and so stops DIS at startup, on a malformed class map.
+// fails, and so stops DIS at startup, on a malformed class map or a damaged
+// client-CA bundle.
 func CertRoutingMiddlewareConstructor(conf *service.ParsedConfig) (io.HTTPInputMiddlewareMeta, error) {
 	raw, err := conf.FieldString(tlsSourceClassesField)
 	if err != nil {
@@ -52,7 +53,28 @@ func CertRoutingMiddlewareConstructor(conf *service.ParsedConfig) (io.HTTPInputM
 	if err != nil {
 		return nil, err
 	}
+	if err := checkClientCAFile(conf.Namespace("tls")); err != nil {
+		return nil, err
+	}
 	return certRoutingMiddleware(classes), nil
+}
+
+// checkClientCAFile validates tls.client_root_cas_file when TLS is enabled and
+// the file is set. The fork has already loaded it into the client-CA pool with
+// AppendCertsFromPEM, which skips damaged blocks silently.
+func checkClientCAFile(tlsConf *service.ParsedConfig) error {
+	enabled, err := tlsConf.FieldBool("enabled")
+	if err != nil {
+		return fmt.Errorf("failed to fetch tls.enabled from config: %w", err)
+	}
+	caFile, err := tlsConf.FieldString("client_root_cas_file")
+	if err != nil {
+		return fmt.Errorf("failed to fetch tls.client_root_cas_file from config: %w", err)
+	}
+	if !enabled || caFile == "" {
+		return nil
+	}
+	return validateClientCABundle(caFile)
 }
 
 // CertRoutingMiddlewarefunc is the connection middleware with no class map:

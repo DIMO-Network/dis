@@ -316,3 +316,66 @@ func TestStreamRefusesBadSourceClasses(t *testing.T) {
 	require.ErrorContains(t, err, "0x123=autopi")
 	require.False(t, errors.Is(err, context.Canceled))
 }
+
+// TestConnectionServerAcceptsSecondRoot loads a client-CA bundle of the P-256
+// CAE root and an ML-DSA-65 root, as DIS would once the step-ca ML-DSA
+// hierarchy exists. Device certificates stay P-256; this only proves the
+// server side is ready.
+//
+// go1.27.5 servers leave ML-DSA out of signature_algorithms_cert
+// (go.dev/issue/82536), so OpenSSL-based clients would not send an ML-DSA
+// chain: this proves Go clients only. DIS's future ML-DSA clients are Go
+// (aftermarket-adapter, tesla-oracle, aws-ruptela).
+func TestConnectionServerAcceptsSecondRoot(t *testing.T) {
+	dir := t.TempDir()
+	p256Root := newP256CA(t, "CAE root (P-256)")
+	mldsaRoot := newMLDSACA(t, "root C (ML-DSA-65)")
+	caFile := writeTestFile(t, dir, "root_ca.crt", append(append([]byte{}, p256Root.pem...), mldsaRoot.pem...))
+	certFile, keyFile := writeKeyPair(t, dir, p256Root.issue(t, "127.0.0.1", true))
+
+	s := buildConnectionStream(t, connectionStreamConfig{caFile: caFile, certFile: certFile, keyFile: keyFile, classes: testClasses})
+	s.run(t)
+
+	roots := x509.NewCertPool()
+	roots.AddCert(p256Root.cert)
+
+	t.Run("ECDSA leaf from the P-256 root", func(t *testing.T) {
+		code, err := s.post(t, roots, p256Root.issue(t, autopiAddr, false), 0)
+		require.NoError(t, err)
+		require.Equal(t, http.StatusOK, code)
+	})
+
+	t.Run("ML-DSA-65 leaf from the ML-DSA root", func(t *testing.T) {
+		leaf := mldsaRoot.issueClient(t, hashdogAddr)
+		code, err := s.post(t, roots, leaf, 0)
+		require.NoError(t, err)
+		require.Equal(t, http.StatusOK, code)
+	})
+
+	t.Run("leaf from a rogue root is refused", func(t *testing.T) {
+		rogue := newP256CA(t, "rogue CA")
+		_, err := s.post(t, roots, rogue.issue(t, autopiAddr, false), 0)
+		require.Error(t, err)
+		require.ErrorContains(t, err, "tls:")
+	})
+
+	body := s.metrics(t)
+	require.InDelta(t, 1, sampleSum(t, body, tlsRequestsMetric, map[string]string{"class": "autopi", "version": "1.3", "group": "X25519MLKEM768"}), 0, body)
+	require.InDelta(t, 1, sampleSum(t, body, tlsRequestsMetric, map[string]string{"class": "hashdog", "version": "1.3", "group": "X25519MLKEM768"}), 0, body)
+	require.InDelta(t, 2, sampleSum(t, body, tlsRequestsMetric, nil), 0, body)
+}
+
+// A client-CA bundle with a damaged second block stops the stream at startup
+// instead of serving with one root silently missing.
+func TestStreamRefusesCorruptBundle(t *testing.T) {
+	dir := t.TempDir()
+	p256Root := newP256CA(t, "CAE root (P-256)")
+	mldsaRoot := newMLDSACA(t, "root C (ML-DSA-65)")
+	caFile := writeTestFile(t, dir, "root_ca.crt", append(append([]byte{}, p256Root.pem...), corruptBlocks(mldsaRoot.pem)["truncated body"]...))
+	certFile, keyFile := writeKeyPair(t, dir, p256Root.issue(t, "127.0.0.1", true))
+
+	s := buildConnectionStream(t, connectionStreamConfig{caFile: caFile, certFile: certFile, keyFile: keyFile, classes: testClasses})
+	err := s.runErr(t)
+	require.Error(t, err)
+	require.ErrorContains(t, err, caFile)
+}
