@@ -22,13 +22,20 @@ processor_resources:
         source: ${! metadata("dimo_cloudevent_source") }
 
   # Requests on the connection port (:9443) by negotiated TLS version,
-  # key-exchange group and connection class. The connection server sets the
-  # dimo_tls_* metadata; attestation messages carry none and are not counted.
-  # Labels are bounded: version 1.2|1.3|other, group a Go-negotiable group or
-  # other|none, class a DIS_TLS_SOURCE_CLASSES name or other.
+  # key-exchange group and connection class. Labels are bounded: version
+  # 1.2|1.3|other, group a Go-negotiable group or other|none, class a
+  # DIS_TLS_SOURCE_CLASSES name or other.
+  # Gate on dimo_message_content, never on the dimo_tls_* keys alone: the HTTP
+  # inputs copy query parameters and cookies into metadata, so on the public
+  # attestation port anyone could set dimo_tls_* and mint label values. The
+  # connection middleware sets dimo_message_content and all three dimo_tls_*
+  # keys on every verified mTLS request; the attestation middleware always
+  # overwrites dimo_message_content with dimo_content_attestation.
+  # The dimo_tls_group check keeps this a no-op on binaries older than the
+  # counter, whose connection middleware sets no dimo_tls_* keys.
   - label: "dimo_tls_requests_count"
     switch:
-      - check: '@dimo_tls_group != null'
+      - check: '@dimo_message_content == "dimo_content_connection" && @dimo_tls_group != null'
         processors:
           - metric:
               type: counter

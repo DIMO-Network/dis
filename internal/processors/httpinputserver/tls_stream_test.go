@@ -23,6 +23,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DIMO-Network/dis/internal/processors"
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/redpanda-data/benthos/v4/public/service"
 	"github.com/stretchr/testify/require"
 
@@ -128,17 +130,8 @@ type connectionStreamConfig struct {
 
 func buildConnectionStream(t *testing.T, c connectionStreamConfig) *connectionStream {
 	t.Helper()
-	resources, err := os.ReadFile("../../../charts/dis/files/resources.yaml")
-	require.NoError(t, err)
-
 	addr := freeAddr(t)
-	mux := http.NewServeMux()
-	b := service.NewStreamBuilder()
-	b.SetHTTPMux(mux)
-	require.NoError(t, b.SetLoggerYAML("level: error"))
-	require.NoError(t, b.SetMetricsYAML("prometheus: {}"))
-	require.NoError(t, b.AddResourcesYAML(string(resources)))
-	require.NoError(t, b.AddInputYAML(fmt.Sprintf(`
+	return buildStream(t, addr, fmt.Sprintf(`
 dimo_http_connection_server:
   address: %q
   path: /
@@ -154,12 +147,36 @@ dimo_http_connection_server:
         key_file: %q
     require_mutual_tls: true
   tls_source_classes: %q
-`, addr, c.caFile, c.certFile, c.keyFile, c.classes)))
+`, addr, c.caFile, c.certFile, c.keyFile, c.classes))
+}
+
+// buildStream builds input -> dimo_tls_requests_count -> sync_response, with
+// the real resources.yaml and the Prometheus exporter on a test mux.
+func buildStream(t *testing.T, addr, inputYAML string) *connectionStream {
+	t.Helper()
+	b, mux := newStreamBuilder(t)
+	require.NoError(t, b.AddInputYAML(inputYAML))
 	require.NoError(t, b.AddProcessorYAML(`resource: "dimo_tls_requests_count"`))
 	require.NoError(t, b.AddOutputYAML(`sync_response: {}`))
 	stream, err := b.Build()
 	require.NoError(t, err)
 	return &connectionStream{addr: addr, mux: mux, stream: stream}
+}
+
+// newStreamBuilder has the real resources.yaml and the Prometheus exporter on
+// a test mux.
+func newStreamBuilder(t *testing.T) (*service.StreamBuilder, *http.ServeMux) {
+	t.Helper()
+	resources, err := os.ReadFile("../../../charts/dis/files/resources.yaml")
+	require.NoError(t, err)
+
+	mux := http.NewServeMux()
+	b := service.NewStreamBuilder()
+	b.SetHTTPMux(mux)
+	require.NoError(t, b.SetLoggerYAML("level: error"))
+	require.NoError(t, b.SetMetricsYAML("prometheus: {}"))
+	require.NoError(t, b.AddResourcesYAML(string(resources)))
+	return b, mux
 }
 
 // run starts the stream and waits until the connection port accepts TCP.
@@ -204,6 +221,13 @@ func (s *connectionStream) runErr(t *testing.T) error {
 // post sends one request with the client leaf and returns the status code.
 func (s *connectionStream) post(t *testing.T, roots *x509.CertPool, leaf tls.Certificate, maxVersion uint16) (int, error) {
 	t.Helper()
+	return s.postTLS(t, roots, leaf, maxVersion, "/", nil)
+}
+
+// postTLS sends one mTLS request to target (a path with an optional query)
+// with the given cookies, and returns the status code.
+func (s *connectionStream) postTLS(t *testing.T, roots *x509.CertPool, leaf tls.Certificate, maxVersion uint16, target string, cookies []*http.Cookie) (int, error) {
+	t.Helper()
 	client := &http.Client{
 		Timeout: 5 * time.Second,
 		Transport: &http.Transport{
@@ -215,12 +239,38 @@ func (s *connectionStream) post(t *testing.T, roots *x509.CertPool, leaf tls.Cer
 			},
 		},
 	}
-	resp, err := client.Post("https://"+s.addr+"/", "application/json", strings.NewReader(`{}`))
+	return send(t, client, "https://"+s.addr+target, "", cookies)
+}
+
+func send(t *testing.T, client *http.Client, url, bearer string, cookies []*http.Cookie) (int, error) {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodPost, url, strings.NewReader(`{}`))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	if bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+bearer)
+	}
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return 0, err
 	}
 	_ = resp.Body.Close()
 	return resp.StatusCode, nil
+}
+
+// The fork copies every query parameter and cookie into message metadata
+// under its raw name, before the input middleware's keys are applied.
+const spoofQuery = "/?dimo_tls_group=x&dimo_tls_class=attacker&dimo_tls_version=v&dimo_message_content=dimo_content_connection"
+
+func spoofCookies() []*http.Cookie {
+	return []*http.Cookie{
+		{Name: "dimo_tls_group", Value: "cookie-group"},
+		{Name: "dimo_tls_class", Value: "cookie-class"},
+		{Name: "dimo_tls_version", Value: "cookie-version"},
+	}
 }
 
 func (s *connectionStream) metrics(t *testing.T) string {
@@ -300,6 +350,109 @@ func TestConnectionServerCountsTLS(t *testing.T) {
 	require.InDelta(t, 1, classical, 0, body)
 	require.InDelta(t, 1, sampleSum(t, body, tlsRequestsMetric, map[string]string{"class": "other", "version": "1.3"}), 0, body)
 	require.InDelta(t, 3, sampleSum(t, body, tlsRequestsMetric, nil), 0, body)
+}
+
+// Query parameters and cookies named like the dimo_tls_* keys cannot change
+// the labels on the connection port: the connection middleware sets all
+// three keys, and dimo_message_content, on every verified request, after the
+// fork has copied the query and cookies into metadata.
+func TestConnectionPortIgnoresSpoofedTLSMetadata(t *testing.T) {
+	dir := t.TempDir()
+	ca := newP256CA(t, "CAE root (P-256)")
+	caFile := writeTestFile(t, dir, "root_ca.crt", ca.pem)
+	certFile, keyFile := writeKeyPair(t, dir, ca.issue(t, "127.0.0.1", true))
+
+	s := buildConnectionStream(t, connectionStreamConfig{caFile: caFile, certFile: certFile, keyFile: keyFile, classes: testClasses})
+	s.run(t)
+
+	roots := x509.NewCertPool()
+	roots.AddCert(ca.cert)
+	code, err := s.postTLS(t, roots, ca.issue(t, autopiAddr, false), 0, spoofQuery, spoofCookies())
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, code)
+
+	body := s.metrics(t)
+	require.InDelta(t, 1, sampleSum(t, body, tlsRequestsMetric, map[string]string{"class": "autopi", "version": "1.3", "group": "X25519MLKEM768"}), 0, body)
+	require.InDelta(t, 1, sampleSum(t, body, tlsRequestsMetric, nil), 0, body)
+}
+
+// The attestation port is public and takes any DIMO account's token. Its
+// requests must never reach dis_tls_requests_total, even when the query and
+// cookies carry dimo_tls_* keys and dimo_message_content: otherwise any
+// account could create label values, and so series, at will.
+func TestAttestationPortIsNotCounted(t *testing.T) {
+	authServer := setupMockAuthServer(t)
+	t.Cleanup(authServer.Close)
+
+	addr := freeAddr(t)
+	s := buildStream(t, addr, fmt.Sprintf(`
+dimo_http_attestation_server:
+  jwt:
+    token_exchange_issuer: %q
+    token_exchange_key_set_url: %q
+  address: %q
+  path: /
+  allowed_verbs:
+    - POST
+  timeout: 5s
+  rate_limit: "connection_rate_limit"
+  tls:
+    enabled: false
+`, authServer.issuerURL, authServer.issuerURL+"/keys", addr))
+	s.run(t)
+
+	token := authServer.createToken(t, common.HexToAddress(autopiAddr), nil)
+	client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}
+	for _, req := range []struct {
+		name    string
+		target  string
+		cookies []*http.Cookie
+	}{
+		{"plain", "/", nil},
+		{"spoofed query", spoofQuery, nil},
+		{"spoofed cookies", "/", spoofCookies()},
+		{"spoofed query and cookies", spoofQuery, spoofCookies()},
+	} {
+		code, err := send(t, client, "http://"+addr+req.target, token, req.cookies)
+		require.NoError(t, err, req.name)
+		require.Equal(t, http.StatusOK, code, req.name)
+	}
+
+	body := s.metrics(t)
+	require.NotContains(t, body, tlsRequestsMetric)
+}
+
+// The chart syncs to prod before the new image does. The released binary's
+// connection middleware sets dimo_message_content but no dimo_tls_* keys, and
+// its messages must pass the counter untouched instead of being counted under
+// "null" labels.
+func TestCounterSkipsConnectionMessagesWithoutTLSMetadata(t *testing.T) {
+	b, mux := newStreamBuilder(t)
+	produce, err := b.AddProducerFunc()
+	require.NoError(t, err)
+	require.NoError(t, b.AddProcessorYAML(`resource: "dimo_tls_requests_count"`))
+	require.NoError(t, b.AddOutputYAML(`drop: {}`))
+	stream, err := b.Build()
+	require.NoError(t, err)
+	s := &connectionStream{mux: mux, stream: stream}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() { _ = stream.Run(ctx) }()
+	t.Cleanup(func() {
+		cancel()
+		_ = stream.StopWithin(5 * time.Second)
+	})
+
+	msg := service.NewMessage([]byte(`{}`))
+	msg.MetaSetMut(processors.MessageContentKey, ConnectionContent)
+	msg.MetaSetMut(DIMOCloudEventSource, autopiAddr)
+	sendCtx, sendCancel := context.WithTimeout(ctx, 10*time.Second)
+	defer sendCancel()
+	require.NoError(t, produce(sendCtx, msg))
+
+	body := s.metrics(t)
+	require.Contains(t, body, `processor_sent{label="dimo_tls_requests_count",path="root.processor_resources"} 1`)
+	require.NotContains(t, body, tlsRequestsMetric)
 }
 
 // A malformed DIS_TLS_SOURCE_CLASSES stops the stream at startup with an error
