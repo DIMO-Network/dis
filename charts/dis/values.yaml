@@ -2,7 +2,7 @@ replicaCount: 1
 image:
   repository: dimozone/dis
   pullPolicy: IfNotPresent
-  tag: 252c1df
+  tag: d0c3d03
   command:
     - /dis
   args:
