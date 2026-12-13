@@ -16,3 +16,6 @@ processor_resources:
 
   - label: "dimo_provider_input_count"
     noop: {}
+
+  - label: "dimo_tls_requests_count"
+    noop: {}

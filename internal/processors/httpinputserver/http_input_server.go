@@ -32,24 +32,54 @@ var field = service.NewObjectField("jwt",
 
 var zeroAddress common.Address
 
+var connectionField = service.NewStringField(tlsSourceClassesField).
+	Description("Comma-separated address=class entries that label dis_tls_requests_total by connection class. The address is matched against the client certificate CN in any letter case; unmapped CNs are counted as class other.").
+	Default("")
+
 func init() {
-	io.RegisterCustomHTTPServerInput("dimo_http_connection_server", CertRoutingMiddlewareConstructor, nil)
+	io.RegisterCustomHTTPServerInput("dimo_http_connection_server", CertRoutingMiddlewareConstructor, connectionField)
 	io.RegisterCustomHTTPServerInput("dimo_http_attestation_server", AttestationMiddlewareConstructor, field)
 }
 
-func CertRoutingMiddlewareConstructor(*service.ParsedConfig) (io.HTTPInputMiddlewareMeta, error) {
-	return CertRoutingMiddlewarefunc, nil
+// CertRoutingMiddlewareConstructor builds the connection-server middleware. It
+// fails, and so stops DIS at startup, on a malformed class map.
+func CertRoutingMiddlewareConstructor(conf *service.ParsedConfig) (io.HTTPInputMiddlewareMeta, error) {
+	raw, err := conf.FieldString(tlsSourceClassesField)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch %s from config: %w", tlsSourceClassesField, err)
+	}
+	classes, err := ParseSourceClasses(raw)
+	if err != nil {
+		return nil, err
+	}
+	return certRoutingMiddleware(classes), nil
 }
 
-func CertRoutingMiddlewarefunc(r *http.Request) (map[string]any, error) {
-	retMeta := map[string]any{}
-	verifiedChains := r.TLS.VerifiedChains
-	for _, certChain := range verifiedChains {
-		firstCert := certChain[0]
-		retMeta[DIMOCloudEventSource] = firstCert.Subject.CommonName
-		retMeta[processors.MessageContentKey] = ConnectionContent
+// CertRoutingMiddlewarefunc is the connection middleware with no class map:
+// every connection is labelled class "other".
+var CertRoutingMiddlewarefunc = certRoutingMiddleware(nil)
+
+// certRoutingMiddleware sets the CloudEvent source to the client leaf CN, and
+// labels the request with its TLS version, key-exchange group and connection
+// class (the CN looked up in classes, or "other").
+func certRoutingMiddleware(classes map[string]string) io.HTTPInputMiddlewareMeta {
+	return func(r *http.Request) (map[string]any, error) {
+		retMeta := map[string]any{}
+		version, class := "other", otherClass
+		if r.TLS != nil {
+			version = tlsVersionLabel(r.TLS.Version)
+			for _, certChain := range r.TLS.VerifiedChains {
+				firstCert := certChain[0]
+				retMeta[DIMOCloudEventSource] = firstCert.Subject.CommonName
+				retMeta[processors.MessageContentKey] = ConnectionContent
+				class = sourceClass(classes, firstCert.Subject.CommonName)
+			}
+		}
+		retMeta[TLSVersionKey] = version
+		retMeta[TLSGroupKey] = tlsGroupLabel(r.TLS)
+		retMeta[TLSClassKey] = class
+		return retMeta, nil
 	}
-	return retMeta, nil
 }
 
 func AttestationMiddlewareConstructor(conf *service.ParsedConfig) (io.HTTPInputMiddlewareMeta, error) {

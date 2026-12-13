@@ -35,6 +35,7 @@ input:
               - cert_file: ${TLS_CERT_FILE:/etc/ssl/certs/dis/tls.crt}
                 key_file: ${TLS_KEY_FILE:/etc/ssl/certs/dis/tls.key}
             require_mutual_tls: true
+          tls_source_classes: ${DIS_TLS_SOURCE_CLASSES:}
           sync_response:
             last_message_only: true
             status: ${!meta("response_status").or(200)}
@@ -44,6 +45,7 @@ input:
 pipeline:
   processors:
     - resource: "dimo_provider_input_count"
+    - resource: "dimo_tls_requests_count"
 
     # If label name change, update the alerts
     - label: "convert_cloudevent"

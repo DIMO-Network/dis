@@ -21,6 +21,23 @@ processor_resources:
       labels:
         source: ${! metadata("dimo_cloudevent_source") }
 
+  # Requests on the connection port (:9443) by negotiated TLS version,
+  # key-exchange group and connection class. The connection server sets the
+  # dimo_tls_* metadata; attestation messages carry none and are not counted.
+  # Labels are bounded: version 1.2|1.3|other, group a Go-negotiable group or
+  # other|none, class a DIS_TLS_SOURCE_CLASSES name or other.
+  - label: "dimo_tls_requests_count"
+    switch:
+      - check: '@dimo_tls_group != null'
+        processors:
+          - metric:
+              type: counter
+              name: dis_tls_requests_total
+              labels:
+                version: ${! metadata("dimo_tls_version") }
+                group: ${! metadata("dimo_tls_group") }
+                class: ${! metadata("dimo_tls_class") }
+
   - label: "handle_db_error"
     processors:
       - label: "group_db_error"
