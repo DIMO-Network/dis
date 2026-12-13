@@ -2,7 +2,7 @@ replicaCount: 1
 image:
   repository: dimozone/dis
   pullPolicy: IfNotPresent
-  tag: c3f321e
+  tag: 2373d13
   command:
     - /dis
   args:
@@ -154,28 +154,24 @@ kafka:
         compression.type: producer
         cleanup.policy: delete
         retention.ms: '7200000'
-
-# Public entry on the shared Gateway (templates/tlsroute.yaml); the Ingress stays until the switch.
 route:
   enabled: true
   hostnames:
-  - dis.dev.dimo.zone
+    - dis.dev.dimo.zone
   dns:
     proxied: false
     ttl: 60
   sectionName: tls-dis-dev-dimo-zone
-
-# Second public entry (attestRoute) on the shared Gateway (templates/httproute-attest.yaml); the Ingress stays until the switch.
 attestRoute:
   enabled: true
   hostnames:
-  - attest.dev.dimo.zone
+    - attest.dev.dimo.zone
   paths:
-  - path: /
-    type: PathPrefix
+    - path: /
+      type: PathPrefix
   cors:
     allowOrigins:
-    - '*'
+      - '*'
     allowCredentials: false
   dns:
     proxied: true
