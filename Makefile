@@ -93,9 +93,14 @@ lint-benthos: build  ## Run Benthos linter
 # changes when a v* tag is built. So the chart's Benthos config must also lint
 # with the binary prod runs today, or the next pod (re)start crash-loops on an
 # unknown field. A config change that needs new code ships after the image.
+# The tag is fetched with --depth=1 only in a clone that is already shallow
+# (CI), so a developer's full clone stays full.
 lint-benthos-prod: ## Lint the chart's Benthos config with the binary prod runs (values-prod.yaml image.tag)
 	@set -e; tag="v$(PROD_IMAGE_TAG)"; src="$(PATHINSTBIN)/prod-src/$$tag"; \
-	git rev-parse -q --verify "refs/tags/$$tag" >/dev/null || git fetch -q --depth=1 origin "refs/tags/$$tag:refs/tags/$$tag"; \
+	if ! git rev-parse -q --verify "refs/tags/$$tag" >/dev/null; then \
+		depth=""; [ "$$(git rev-parse --is-shallow-repository)" = true ] && depth="--depth=1"; \
+		git fetch -q --no-tags $$depth origin "refs/tags/$$tag:refs/tags/$$tag"; \
+	fi; \
 	if [ ! -f "$$src/main.go" ]; then mkdir -p "$$src" && git archive "$$tag" | tar -x -C "$$src"; fi; \
 	(cd "$$src" && CGO_ENABLED=0 go build -o "$(PATHINSTBIN)/dis-prod-$$tag" ./); \
 	echo "Linting chart Benthos config with dis $$tag, the prod image (values-prod.yaml image.tag)"; \
