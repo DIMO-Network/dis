@@ -62,6 +62,8 @@ processor_resources:
         sync_response: {}
   - label: "dimo_provider_input_count"
     noop: {}
+  - label: "dimo_tls_requests_count"
+    noop: {}
   - label: "handle_db_connection_error"
     noop: {}
   - label: "handle_db_error"

@@ -1,5 +1,5 @@
 
-.PHONY: clean run build install dep test lint format docker test-benthos tools-golangci-lint config-gen generate
+.PHONY: clean run build install dep test lint lint-benthos lint-benthos-prod format docker test-benthos tools-golangci-lint config-gen generate
 
 SHELL := /bin/sh
 PATHINSTBIN = $(abspath ./bin)
@@ -80,10 +80,26 @@ test-prometheus-alerts: test-prometheus-prepare ## Check Prometheus alert rules
 test-prometheus-rules: test-prometheus-prepare ## Run Prometheus rules tests
 	@promtool test rules ./tests/prom/rules-tests.yaml
 
+LINT_BENTHOS_ENV = CLICKHOUSE_HOST="" CLICKHOUSE_PORT="" CLICKHOUSE_DIMO_DATABASE="" CLICKHOUSE_INDEX_DATABASE="" CLICKHOUSE_USER="" CLICKHOUSE_PASSWORD="" \
+	PARQUET_BUCKET="" BLOB_BUCKET="" S3_AWS_REGION="" S3_AWS_ACCESS_KEY_ID="" S3_AWS_SECRET_ACCESS_KEY=""
+LINT_BENTHOS_FILES = ./charts/dis/files/resources.yaml ./charts/dis/files/config.yaml ./charts/dis/files/streams/*
+# The image tag prod runs; buildpushtagged.yml builds it from git tag v<tag>.
+PROD_IMAGE_TAG = $(shell awk '/^image:/{f=1;next} /^[^ ]/{f=0} f && $$1=="tag:"{print $$2; exit}' charts/dis/values-prod.yaml)
+
 lint-benthos: build  ## Run Benthos linter
-	@CLICKHOUSE_HOST="" CLICKHOUSE_PORT="" CLICKHOUSE_DIMO_DATABASE="" CLICKHOUSE_INDEX_DATABASE="" CLICKHOUSE_USER="" CLICKHOUSE_PASSWORD="" \
-	PARQUET_BUCKET="" BLOB_BUCKET="" S3_AWS_REGION="" S3_AWS_ACCESS_KEY_ID="" S3_AWS_SECRET_ACCESS_KEY="" \
-	dis lint -r ./charts/dis/files/resources.yaml ./charts/dis/files/config.yaml ./charts/dis/files/streams/*
+	@$(LINT_BENTHOS_ENV) dis lint -r $(LINT_BENTHOS_FILES)
+
+# Argo syncs charts/dis to prod on every merge to main, but the prod image only
+# changes when a v* tag is built. So the chart's Benthos config must also lint
+# with the binary prod runs today, or the next pod (re)start crash-loops on an
+# unknown field. A config change that needs new code ships after the image.
+lint-benthos-prod: ## Lint the chart's Benthos config with the binary prod runs (values-prod.yaml image.tag)
+	@set -e; tag="v$(PROD_IMAGE_TAG)"; src="$(PATHINSTBIN)/prod-src/$$tag"; \
+	git rev-parse -q --verify "refs/tags/$$tag" >/dev/null || git fetch -q --depth=1 origin "refs/tags/$$tag:refs/tags/$$tag"; \
+	if [ ! -f "$$src/main.go" ]; then mkdir -p "$$src" && git archive "$$tag" | tar -x -C "$$src"; fi; \
+	(cd "$$src" && CGO_ENABLED=0 go build -o "$(PATHINSTBIN)/dis-prod-$$tag" ./); \
+	echo "Linting chart Benthos config with dis $$tag, the prod image (values-prod.yaml image.tag)"; \
+	$(LINT_BENTHOS_ENV) "$(PATHINSTBIN)/dis-prod-$$tag" lint -r $(LINT_BENTHOS_FILES)
 lint: lint-benthos ## Run linter for benthos config and go code
 	golangci-lint version
 	@golangci-lint run --timeout=30m

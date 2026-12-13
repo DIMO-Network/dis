@@ -58,6 +58,19 @@ jobs:
       - name: Run Go tests
         run: go test ./...
 
+  # Argo syncs charts/dis to prod on merge, the prod image changes only on a
+  # v* tag: the chart's Benthos config must lint with the binary prod runs.
+  prod-image-lint:
+    if: "!contains(github.event.head_commit.message, 'Merge pull request')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27'
+      - name: Lint chart Benthos config with the prod image's binary
+        run: make lint-benthos-prod
+
   integration-tests:
     if: "!contains(github.event.head_commit.message, 'Merge pull request')"
     runs-on: ubuntu-latest
