@@ -52,3 +52,30 @@ image:
   tag: 0.4.25
 kafka:
   clusterName: kafka-prod-dimo-kafka
+
+# Public entry on the shared Gateway (templates/tlsroute.yaml); the Ingress stays until the switch.
+route:
+  enabled: true
+  hostnames:
+  - dis.dimo.zone
+  dns:
+    proxied: false
+    ttl: 60
+  sectionName: tls-dis-dimo-zone
+
+# Second public entry (attestRoute) on the shared Gateway (templates/httproute-attest.yaml); the Ingress stays until the switch.
+attestRoute:
+  enabled: true
+  hostnames:
+  - attest.dimo.zone
+  paths:
+  - path: /
+    type: PathPrefix
+  cors:
+    allowOrigins:
+    - '*'
+    allowCredentials: false
+  dns:
+    proxied: true
+    ttl: 60
+  serviceName: dis-prod-attest
