@@ -2,7 +2,7 @@ replicaCount: 1
 image:
   repository: dimozone/dis
   pullPolicy: IfNotPresent
-  tag: '0352097'
+  tag: c3f321e
   command:
     - /dis
   args:
@@ -95,7 +95,7 @@ ingress:
   enabled: true
   className: nginx-direct
   annotations:
-    external-dns.alpha.kubernetes.io/ttl: "60"
+    external-dns.alpha.kubernetes.io/ttl: '60'
   hosts:
     - host: dis.dev.dimo.zone
       paths:
