@@ -44,6 +44,7 @@ input:
 pipeline:
   processors:
     - resource: "dimo_provider_input_count"
+    - resource: "dimo_tls_requests_count"
 
     # If label name change, update the alerts
     - label: "convert_cloudevent"
