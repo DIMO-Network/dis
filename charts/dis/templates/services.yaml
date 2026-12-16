@@ -27,6 +27,7 @@ spec:
     - name: http
       port: 8080
       protocol: TCP
+      appProtocol: http
       targetPort: http
   selector:
     {{- include "dis.selectorLabels" . | nindent 4 }}
