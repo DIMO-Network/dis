@@ -34,7 +34,7 @@ autoscaling:
   targetMemoryUtilizationPercentage: 80
 image:
   pullPolicy: IfNotPresent
-  tag: 0.4.26
+  tag: 0.4.27
 kafka:
   clusterName: kafka-prod-dimo-kafka
 route:
