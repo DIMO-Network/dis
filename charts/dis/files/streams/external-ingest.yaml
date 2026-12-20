@@ -72,6 +72,10 @@ pipeline:
         vehicle_nft_address: ${VEHICLE_NFT_ADDRESS:0xbA5738a18d83D41847dfFbDC6101d37C69c9B0cF}
         aftermarket_nft_address: ${AFTERMARKET_NFT_ADDRESS:0x9c94C395cBcBDe662235E0A9d3bB87Ad708561BA}
         synthetic_nft_address: ${SYNTHETIC_NFT_ADDRESS:0x4804e8D1661cd1a1e5dDdE1ff458A7f878c0aC6D}
+        # Connections without a registered module must send from a synthetic
+        # device minted under the connection and paired to the subject.
+        identity_api_url: ${IDENTITY_API_URL:}
+        pairing_exempt_sources: ${DIS_PAIRING_EXEMPT_SOURCES:}
 
     # If label name change, update the alerts
     - label: "convert_cloudevent_errors"
@@ -93,8 +97,15 @@ pipeline:
               meta response_message = "failed to convert to cloudevent: " + error()
         # Update error count metric
         - resource: "dimo_error_count"
-        # Send bad request response
-        - resource: "dimo_bad_request_sync_response"
+        # Send bad request response; 500 when the pairing check could not
+        # run (identity-api down), so the sender retries instead of giving up.
+        - label: "cloudevent_convert_error_response"
+          switch:
+            - check: '@dimo_pairing_unavailable == "true"'
+              processors:
+                - resource: "dimo_internal_error_sync_response"
+            - processors:
+                - resource: "dimo_bad_request_sync_response"
         # Drop the message
         - label: "delete_cloudevent_convert_error"
           mapping: root = deleted()
