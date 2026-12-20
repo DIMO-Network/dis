@@ -61,20 +61,6 @@ input:
 
 pipeline:
   processors:
-    # The HTTP inputs copy request query parameters and cookies into message
-    # metadata, and later processors read dimo_* metadata as trusted (for
-    # example dimo_data_index_key, dimo_voids_id). Keep only the keys the input
-    # middleware sets and the input's own http_server_* keys; drop everything
-    # else the caller could have supplied.
-    - label: "drop_untrusted_input_metadata"
-      mutation: |
-        meta = @.filter(kv -> [
-          "dimo_cloudevent_source",
-          "dimo_message_content",
-          "dimo_tls_version",
-          "dimo_tls_group",
-          "dimo_tls_class",
-        ].contains(kv.key) || kv.key.has_prefix("http_server_"))
     - resource: "dimo_provider_input_count"
     - resource: "dimo_tls_requests_count"
 
