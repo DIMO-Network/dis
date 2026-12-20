@@ -4,9 +4,9 @@ Values (attestRoute:, same shape as route:): enabled, hostnames, paths [{path, t
 allowCredentials (default true; false with "*", and true with "*" is refused), allowMethods, allowHeaders, maxAge}, timeout (upstream response-header wait,
 default 60s from Traefik), dns {proxied (default true), ttl}, port / serviceName overrides.
 retry.attempts 2 = three tries on connection errors.
-rateLimit {average, burst, period (default 1s), inFlight}: per-client budget for this route, keyed on Cf-Connecting-Ip
-(only Cloudflare can connect; it sets that header). A Traefik Middleware (rateLimit, plus inFlightReq when inFlight is
-set) attached with an ExtensionRef filter; over budget gets 429 with Retry-After. Counted per Traefik pod (3), so the
+rateLimit {average, burst, period (default 1s)}: per-client budget for this route, keyed on Cf-Connecting-Ip
+(only Cloudflare can connect; it sets that header). A Traefik Middleware (rateLimit only: Traefik rejects a Middleware with
+more than one type and drops the whole route, so an in-flight cap needs its own Middleware) attached with an ExtensionRef filter; over budget gets 429 with Retry-After. Counted per Traefik pod (3), so the
 effective budget is up to 3x. The Middleware syncs first (wave -1): a filter pointing at a missing Middleware answers 500.
 Same shape as identity-api's route.rateLimit. The attest port shares the DIS process with device ingest, so a flood of
 large bodies here can take ingest down with it.
@@ -39,12 +39,6 @@ spec:
     period: {{ .period | default "1s" }}
     sourceCriterion:
       requestHeaderName: Cf-Connecting-Ip
-  {{- with .inFlight }}
-  inFlightReq:
-    amount: {{ . }}
-    sourceCriterion:
-      requestHeaderName: Cf-Connecting-Ip
-  {{- end }}
 ---
 {{- end }}
 apiVersion: gateway.networking.k8s.io/v1
