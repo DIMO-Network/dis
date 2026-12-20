@@ -2,7 +2,7 @@ module github.com/DIMO-Network/dis
 
 go 1.27.0
 
-replace github.com/redpanda-data/benthos/v4 => github.com/DIMO-Network/benthos/v4 v4.0.0-20250911163055-af824a0c7e26
+replace github.com/redpanda-data/benthos/v4 => github.com/DIMO-Network/benthos/v4 v4.0.0-20261220050340-92e0a1527409
 
 require (
 	github.com/ClickHouse/clickhouse-go/v2 v2.43.0
