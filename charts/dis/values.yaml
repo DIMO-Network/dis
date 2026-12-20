@@ -2,7 +2,7 @@ replicaCount: 1
 image:
   repository: dimozone/dis
   pullPolicy: IfNotPresent
-  tag: cb3f9e8
+  tag: dcdf5c1
   command:
     - /dis
   args:
@@ -98,7 +98,6 @@ certificate:
   commonName: dis.dev.dimo.zone
   issuer: cas-dev-dimo-ca-issuer
   caConfigMap: cae-dev-dimo-ca-certs
-  # Key of the External intermediate in caConfigMap: the only CA the connection port trusts.
   clientCAKey: intermediate_ca.crt
 resources:
   limits:
