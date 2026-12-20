@@ -109,7 +109,39 @@ func (c *cloudeventProcessor) ProcessBatch(ctx context.Context, msgs service.Mes
 	return retBatches, nil
 }
 
+// untrustedInputMetadata are metadata keys later processors treat as internal
+// state. The HTTP inputs copy request query parameters and cookies into
+// metadata, so a caller could otherwise set them. They are deleted here, in Go,
+// because a Bloblang mutation re-encodes the JSON body (sorted keys), which
+// breaks attestation signatures over the original bytes.
+var untrustedInputMetadata = []string{
+	"dimo_blob",
+	"dimo_clickhouse_cloudevent",
+	"dimo_cloudevent_id",
+	"dimo_cloudevent_producer",
+	"dimo_cloudevent_subject",
+	"dimo_cloudevent_type",
+	"dimo_component",
+	"dimo_data_index_key",
+	"dimo_error_message",
+	"dimo_parquet_count",
+	"dimo_parquet_path",
+	"dimo_parquet_size",
+	"dimo_s3_content_type",
+	"dimo_s3_upload_key",
+	"dimo_voids_id",
+	"error",
+	"fallback_error",
+	"response_status",
+	"response_message",
+	"cloudevent_id",
+	"cloudevent_source",
+}
+
 func (c *cloudeventProcessor) processMsg(ctx context.Context, msg *service.Message) service.MessageBatch {
+	for _, k := range untrustedInputMetadata {
+		msg.MetaDelete(k)
+	}
 	msgBytes, err := msg.AsBytes()
 	if err != nil {
 		processors.SetError(msg, processorName, "failed to get message as bytes", err)
