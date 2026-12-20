@@ -61,34 +61,6 @@ input:
 
 pipeline:
   processors:
-    # The HTTP inputs copy request query parameters and cookies into message
-    # metadata. Delete the keys later processors treat as internal state, so a
-    # caller can't set them. Everything else (headers, http_server_*, the
-    # middleware's dimo_cloudevent_source / dimo_message_content / dimo_tls_*)
-    # is left alone.
-    - label: "drop_untrusted_input_metadata"
-      mutation: |
-        meta dimo_blob = deleted()
-        meta dimo_clickhouse_cloudevent = deleted()
-        meta dimo_cloudevent_id = deleted()
-        meta dimo_cloudevent_producer = deleted()
-        meta dimo_cloudevent_subject = deleted()
-        meta dimo_cloudevent_type = deleted()
-        meta dimo_component = deleted()
-        meta dimo_data_index_key = deleted()
-        meta dimo_error_message = deleted()
-        meta dimo_parquet_count = deleted()
-        meta dimo_parquet_path = deleted()
-        meta dimo_parquet_size = deleted()
-        meta dimo_s3_content_type = deleted()
-        meta dimo_s3_upload_key = deleted()
-        meta dimo_voids_id = deleted()
-        meta error = deleted()
-        meta fallback_error = deleted()
-        meta response_status = deleted()
-        meta response_message = deleted()
-        meta cloudevent_id = deleted()
-        meta cloudevent_source = deleted()
     - resource: "dimo_provider_input_count"
     - resource: "dimo_tls_requests_count"
 
