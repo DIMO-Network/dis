@@ -65,4 +65,3 @@ attestRoute:
   rateLimit:
     average: 20
     burst: 100
-    inFlight: 10
