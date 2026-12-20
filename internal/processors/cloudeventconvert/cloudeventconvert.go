@@ -53,14 +53,20 @@ type cloudeventProcessor struct {
 	logger          *service.Logger
 	producerLoggers map[string]*ratedlogger.Logger
 	ethClient       *ethclient.Client
+	// pairing is nil when no identity-api URL is configured (tests, local).
+	pairing *pairingChecker
 }
+
+// PairingUnavailableKey is set on a message whose pairing check could not run;
+// the stream answers it with a 500 instead of a 400 so the sender retries.
+const PairingUnavailableKey = "dimo_pairing_unavailable"
 
 // Close to fulfill the service.Processor interface.
 func (*cloudeventProcessor) Close(context.Context) error {
 	return nil
 }
 
-func newCloudConvertProcessor(client *ethclient.Client, lgr *service.Logger, chainID uint64, vehicleAddr, aftermarketAddr, syntheticAddr common.Address) *cloudeventProcessor {
+func newCloudConvertProcessor(client *ethclient.Client, lgr *service.Logger, chainID uint64, vehicleAddr, aftermarketAddr, syntheticAddr common.Address, pairing *pairingChecker) *cloudeventProcessor {
 	// AutoPi
 	autoPiModule := &autopi.Module{
 		AftermarketContractAddr: aftermarketAddr,
@@ -97,6 +103,7 @@ func newCloudConvertProcessor(client *ethclient.Client, lgr *service.Logger, cha
 	return &cloudeventProcessor{
 		logger:    lgr,
 		ethClient: client,
+		pairing:   pairing,
 	}
 }
 
@@ -124,6 +131,7 @@ var untrustedInputMetadata = []string{
 	"dimo_component",
 	"dimo_data_index_key",
 	"dimo_error_message",
+	"dimo_pairing_unavailable",
 	"dimo_parquet_count",
 	"dimo_parquet_path",
 	"dimo_parquet_size",

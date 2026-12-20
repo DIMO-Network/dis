@@ -3,6 +3,7 @@ package cloudeventconvert
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -38,6 +39,18 @@ func (c *cloudeventProcessor) processConnectionMsg(ctx context.Context, msg *ser
 	if err != nil {
 		processors.SetError(msg, processorName, "failed to create event messages", err)
 		return service.MessageBatch{msg}
+	}
+	if c.pairing != nil && c.pairing.applies(source) {
+		// hdrs were normalized in place by createConnectionMsgs.
+		for i := range hdrs {
+			if err := c.pairing.check(ctx, &hdrs[i]); err != nil {
+				if errors.Is(err, errPairingUnavailable) {
+					msg.MetaSetMut(PairingUnavailableKey, "true")
+				}
+				processors.SetError(msg, processorName, "producer not paired with connection", err)
+				return service.MessageBatch{msg}
+			}
+		}
 	}
 	return retBatch
 }
