@@ -34,7 +34,7 @@ autoscaling:
   targetMemoryUtilizationPercentage: 80
 image:
   pullPolicy: IfNotPresent
-  tag: 0.4.27
+  tag: 0.4.28
 kafka:
   clusterName: kafka-prod-dimo-kafka
 route:
@@ -60,8 +60,6 @@ attestRoute:
     proxied: true
     ttl: 60
   serviceName: dis-prod-attest
-  # Per client IP (Cf-Connecting-Ip), per Traefik pod. 7-day peak was 20 req/s
-  # and 247 req/min from one producer IP (2026-12-20), so this leaves headroom.
   rateLimit:
     average: 20
     burst: 100
