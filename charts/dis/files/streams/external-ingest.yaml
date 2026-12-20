@@ -47,7 +47,7 @@ input:
           rate_limit: "connection_rate_limit"
           tls:
             enabled: true
-            client_root_cas_file: ${TLS_CA_CERT_FILE:/etc/ssl/certs/dis/root_ca.crt}
+            client_root_cas_file: ${TLS_CA_CERT_FILE:/etc/ssl/certs/dis/client_ca.crt}
             server_certs:
               - cert_file: ${TLS_CERT_FILE:/etc/ssl/certs/dis/tls.crt}
                 key_file: ${TLS_KEY_FILE:/etc/ssl/certs/dis/tls.key}
