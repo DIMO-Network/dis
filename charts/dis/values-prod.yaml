@@ -19,7 +19,6 @@ certificate:
   commonName: dis.dimo.zone
   issuer: cas-prod-dimo-ca-issuer
   caConfigMap: cae-prod-dimo-ca-certs
-  # Key of the External intermediate in caConfigMap: the only CA the connection port trusts.
   clientCAKey: intermediate_ca.crt
 resources:
   limits:
@@ -36,7 +35,7 @@ autoscaling:
   targetMemoryUtilizationPercentage: 80
 image:
   pullPolicy: IfNotPresent
-  tag: 0.4.28
+  tag: 0.4.29
 kafka:
   clusterName: kafka-prod-dimo-kafka
 route:
