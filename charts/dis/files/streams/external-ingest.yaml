@@ -8,9 +8,19 @@ input:
             token_exchange_key_set_url: ${TOKEN_EXCHANGE_KEY_SET_URL:https://auth.dev.dimo.zone/keys}
           address: ${DIS_ATTESTATION_ADDRESS:0.0.0.0:9442}
           path: /
+          # No websocket route: path "/" already shadows it, this removes it.
+          ws_path: ""
           allowed_verbs:
             - POST
           timeout: 5s
+          # The JWT check runs before the body is read; these bound what an
+          # authenticated caller can send. 20 MiB matches the Traefik
+          # body-limit in front of this port.
+          max_body_bytes: 20971520
+          read_header_timeout: 10s
+          read_timeout: 30s
+          write_timeout: 45s
+          idle_timeout: 120s
           rate_limit: "connection_rate_limit"
           tls:
             enabled: false
@@ -24,9 +34,16 @@ input:
         dimo_http_connection_server:
           address: ${DIS_CONNECTION_ADDRESS:0.0.0.0:9443}
           path: /
+          ws_path: ""
           allowed_verbs:
             - POST
           timeout: 5s
+          # mTLS passthrough, no Traefik body-limit in front: cap it here.
+          max_body_bytes: 33554432
+          read_header_timeout: 10s
+          read_timeout: 60s
+          write_timeout: 75s
+          idle_timeout: 120s
           rate_limit: "connection_rate_limit"
           tls:
             enabled: true
