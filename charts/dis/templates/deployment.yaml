@@ -123,8 +123,11 @@ spec:
               - configMap:
                   name: {{ .Values.certificate.caConfigMap }}
                   items:
-                    - key: root_ca.crt
-                      path: root_ca.crt
+                    # Only the External intermediate (connection certs) is trusted.
+                    # The shared root also signs the device and server intermediates,
+                    # and a device cert must never be accepted as a connection.
+                    - key: {{ .Values.certificate.clientCAKey | default "intermediate_ca.crt" }}
+                      path: client_ca.crt
         - name: buffer-storage
           emptyDir:
             sizeLimit: 2Gi

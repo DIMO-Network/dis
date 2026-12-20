@@ -98,6 +98,8 @@ certificate:
   commonName: dis.dev.dimo.zone
   issuer: cas-dev-dimo-ca-issuer
   caConfigMap: cae-dev-dimo-ca-certs
+  # Key of the External intermediate in caConfigMap: the only CA the connection port trusts.
+  clientCAKey: intermediate_ca.crt
 resources:
   limits:
     cpu: 250m
