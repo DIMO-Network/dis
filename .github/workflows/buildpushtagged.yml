@@ -10,6 +10,10 @@ on:
         required: true
         type: string
 
+# The last step commits the new image tag to the chart on main.
+permissions:
+  contents: write
+
 jobs:
   build_test:
     # The type of runner that the job will run on
