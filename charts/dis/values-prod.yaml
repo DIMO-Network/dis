@@ -41,6 +41,27 @@ image:
   tag: 0.4.30
 kafka:
   clusterName: kafka-prod-dimo-kafka
+  topics:
+    # 72 hours: node-relay reads these two, and a customer's node that is down catches up from here when it is back.
+    # Every other consumer catches up on as much after a stall.
+    - name: topic.device.signals
+      config:
+        segment.ms: '3600000'
+        compression.type: producer
+        cleanup.policy: delete
+        retention.ms: '259200000'
+    - name: topic.device.events
+      config:
+        segment.ms: '3600000'
+        compression.type: producer
+        cleanup.policy: delete
+        retention.ms: '259200000'
+    - name: topic.device.validcloudevents
+      config:
+        segment.ms: '3600000'
+        compression.type: producer
+        cleanup.policy: delete
+        retention.ms: '7200000'
 route:
   enabled: true
   hostnames:
