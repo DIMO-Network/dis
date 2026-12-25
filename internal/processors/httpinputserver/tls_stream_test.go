@@ -146,6 +146,7 @@ dimo_http_connection_server:
       - cert_file: %q
         key_file: %q
     require_mutual_tls: true
+    min_version: "1.3"
   tls_source_classes: %q
 `, addr, c.caFile, c.certFile, c.keyFile, c.classes))
 }
@@ -333,13 +334,15 @@ func TestConnectionServerCountsTLS(t *testing.T) {
 		maxVersion uint16
 	}{
 		{"autopi default", autopi, 0},
-		{"autopi TLS 1.2", autopi, tls.VersionTLS12},
 		{"unmapped default", unmapped, 0},
 	} {
 		code, err := s.post(t, roots, req.leaf, req.maxVersion)
 		require.NoError(t, err, req.name)
 		require.Equal(t, http.StatusOK, code, req.name)
 	}
+	// The connection server accepts TLS 1.3 only, as in the chart.
+	_, err := s.post(t, roots, autopi, tls.VersionTLS12)
+	require.Error(t, err, "a TLS 1.2 client is refused")
 
 	body := s.metrics(t)
 	require.InDelta(t, 1, sampleSum(t, body, tlsRequestsMetric, map[string]string{"class": "autopi", "version": "1.3", "group": "X25519MLKEM768"}), 0, body)
@@ -347,9 +350,9 @@ func TestConnectionServerCountsTLS(t *testing.T) {
 	for _, g := range []string{"X25519", "CurveP256", "CurveP384", "CurveP521"} {
 		classical += sampleSum(t, body, tlsRequestsMetric, map[string]string{"class": "autopi", "version": "1.2", "group": g})
 	}
-	require.InDelta(t, 1, classical, 0, body)
+	require.InDelta(t, 0, classical, 0, body)
 	require.InDelta(t, 1, sampleSum(t, body, tlsRequestsMetric, map[string]string{"class": "other", "version": "1.3"}), 0, body)
-	require.InDelta(t, 3, sampleSum(t, body, tlsRequestsMetric, nil), 0, body)
+	require.InDelta(t, 2, sampleSum(t, body, tlsRequestsMetric, nil), 0, body)
 }
 
 // Query parameters and cookies named like the dimo_tls_* keys cannot change
