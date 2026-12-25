@@ -65,8 +65,8 @@ github.com/ClickHouse/clickhouse-go/v2 v2.43.0 h1:fUR05TrF1GyvLDa/mAQjkx7KbgwdLR
 github.com/ClickHouse/clickhouse-go/v2 v2.43.0/go.mod h1:o6jf7JM/zveWC/PP277BLxjHy5KjnGX/jfljhM4s34g=
 github.com/DATA-DOG/go-sqlmock v1.5.2 h1:OcvFkGmslmlZibjAjaHm3L//6LiuBgolP7OputlJIzU=
 github.com/DATA-DOG/go-sqlmock v1.5.2/go.mod h1:88MAG/4G7SMwSE3CeA0ZKzrT5CiOU3OJ+JlNzwDqpNU=
-github.com/DIMO-Network/benthos/v4 v4.0.0-20261220050340-92e0a1527409 h1:e+EBkm+IA6sCUDofbpjilrhcrboUFmLAaZ5Z4Jleidw=
-github.com/DIMO-Network/benthos/v4 v4.0.0-20261220050340-92e0a1527409/go.mod h1:NQBR+ek5JR3QICSV9S3UNcj9z/0Mww2+/1JkKt/3Ino=
+github.com/DIMO-Network/benthos/v4 v4.0.0-20261225144818-3a9584844429 h1:YjV61iLW/+jLDcn22ickK7Ox9jUjqKJfwk054WwoOR4=
+github.com/DIMO-Network/benthos/v4 v4.0.0-20261225144818-3a9584844429/go.mod h1:NQBR+ek5JR3QICSV9S3UNcj9z/0Mww2+/1JkKt/3Ino=
 github.com/DIMO-Network/clickhouse-infra v0.0.8 h1:54HPXKvNjmn9T0d9ZLYgUm4DnwTavE+Z8admrf39mJI=
 github.com/DIMO-Network/clickhouse-infra v0.0.8/go.mod h1:XS80lhSJNWBWGgZ+m4j7++zFj1wAXfmtV2gJfhGlabQ=
 github.com/DIMO-Network/cloudevent v0.2.11 h1:wcaMD1KafIzjwDyLLgFePeVyCWmTr+/0kK7lirJ6DmI=
