@@ -15,7 +15,6 @@ env:
   PARQUET_BUCKET: dimo-storage-prod
   BLOB_BUCKET: dimo-blob-storage-prod
   IDENTITY_API_URL: http://identity-api-prod:8080/query
-  # The simulator sends every vehicle under one synthetic device.
   DIS_PAIRING_EXEMPT_SOURCES: '0xB8E69FDfED97Ad1aA4Ceb8139d10e5ed10ab3266'
   DIS_TLS_SOURCE_CLASSES: 0x5e31bBc786D7bEd95216383787deA1ab0f1c1897=autopi,0x4c674ddE8189aEF6e3b58F5a36d7438b2b1f6Bc2=hashdog,0xc4035Fecb1cc906130423EF05f9C20977F643722=tesla,0xF26421509Efe92861a587482100c6d728aBf1CD0=ruptela,0x8D8cDB2B26423c8fDbb27321aF20b4659Ce919fD=kaufmann-oracle,0xB8E69FDfED97Ad1aA4Ceb8139d10e5ed10ab3266=vehicle-simulator
 certificate:
@@ -38,7 +37,7 @@ autoscaling:
   targetMemoryUtilizationPercentage: 80
 image:
   pullPolicy: IfNotPresent
-  tag: 0.4.30
+  tag: 0.4.31
 kafka:
   clusterName: kafka-prod-dimo-kafka
 route:
