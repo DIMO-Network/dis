@@ -124,6 +124,7 @@ serviceMonitor:
 kafka:
   clusterName: kafka-dev-dimo-kafka
   topics:
+    # Prod keeps the first two for 72 hours (values-prod.yaml).
     - name: topic.device.signals
       config:
         segment.ms: '3600000'
