@@ -10,7 +10,7 @@ metadata:
     app.kubernetes.io/managed-by: {{ .Release.Service }}
 spec:
   secretName: {{ include "dis.fullname" . }}-tls
-  duration: 8760h 
+  duration: 2160h
   renewBefore: 1024h
   subject:
     organizations:
